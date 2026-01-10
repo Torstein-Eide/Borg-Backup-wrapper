@@ -1,0 +1,11 @@
+[Unit]
+Description=Borg backup (%i)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/etc/backup
+ExecStart=/etc/backup/bin/borg-run %i
+User=root
+Nice=19
+SyslogIdentifier=borgbackup-%i
+CPUAffinity=1

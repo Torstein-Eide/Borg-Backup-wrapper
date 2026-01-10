@@ -1,0 +1,11 @@
+[Unit]
+Description=Borg backup timer (%i)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=45m
+Persistent=true
+AccuracySec=1m
+
+[Install]
+WantedBy=timers.target

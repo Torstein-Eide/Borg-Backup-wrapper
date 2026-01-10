@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+shopt -s inherit_errexit
+
+SCRIPT_NAME=$(basename "$0")
+CONFIG_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_NAME="${1:-}"
+shift || true
+
+if [[ -z "$ENV_NAME" ]]; then
+  echo "Usage: borg-run <env-name> [backup|prune] [options]"
+  exit 64
+fi
+
+ENV_FILE="$CONFIG_PATH/env/${ENV_NAME}.env"
+[[ -r "$ENV_FILE" ]] || { echo "Missing env: $ENV_FILE"; exit 66; }
+
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+
+#
+: "${BORG_REPO:?missing BORG_REPO}"
+export BORG_CACHE_DIR=/volum1/@borg-cache/
+
+
+backup_exit=0
+prune_exit=0
+verbose=()
+VERBOSE_LOG=0
+backup=false
+prune=false
+
+tempdir="$(mktemp -d)"
+
+# some helpers and error handling:
+#journalctl _SYSTEMD_INVOCATION_ID=4e56397c99e44c47a27499c572d0c961
+# =========> Logging functions <=========
+if [ -n "${INVOCATION_ID+x}" ]; then
+    ## syslog levels codes
+    LOG_LEVEL_ERROR="<3>"
+    LOG_LEVEL_WARNING="<4>"
+    LOG_LEVEL_INFO="<6>"
+    LOG_LEVEL_DEBUG="<7>"
+    log_verbose() {
+        [ "${VERBOSE_LOG}" -eq 1 ] || return 0
+    echo "${LOG_LEVEL_DEBUG} VERBOSE: $*"
+    }
+    log_info() {
+        echo "${LOG_LEVEL_INFO} INFO: $*"
+    }
+    log_warn() {
+        echo "${LOG_LEVEL_WARNING} WARNING: $*"
+    }
+    log_error() {
+        echo "${LOG_LEVEL_ERROR} ERROR: $*"
+    }
+
+	trap 'echo Backup interrupted >&2; exit 2' INT TERM
+
+#=================> Logging functions not systemd <=========
+else
+	date="date +%Y-%M-%d_T%R%S"
+	log_info() {
+     echo "$( $date ): $* "
+	}
+	log_warn(){
+	    echo -e "\033[93m$( $date ): $* \033[0m"
+	}
+	log_error(){
+	    echo -e "\033[91m$( $date ): $* \033[0m"
+	}
+    log_verbose() {
+        [ "${VERBOSE_LOG}" -eq 1 ] || return 0
+        echo -e "\033[94m VERBOSE: $*\033[0m"
+    }
+
+	trap 'echo -e "\033[91m$( $date ): Backup interrupted \033[0m" >&2; exit 2' INT TERM
+
+
+fi
+
+
+# =========> Function to run commands <=========
+run_cmd() {
+    local -a cmd=("$@")
+    log_verbose "Running command: ${cmd[*]}"
+
+    "${cmd[@]}"
+}
+
+# =========> Function to perform backup <=========
+add_prefix() {
+    local exclusion_flag="$1"
+    shift
+    local array=("$@")
+    local result=()
+
+    for word in "${array[@]}"; do
+        result+=("${exclusion_flag} '${word}'")
+    done
+
+    # Print one entry per line so callers can safely use mapfile/read -a
+    printf '%s\n' "${result[@]}"
+}
+# =========> Function to perform backup <=========
+perform_backup() {
+    log_info "Performing Backup"
+    
+    # shellcheck disable=SC2206,SC1083,SC2154
+    local -a cmd=(
+        borg create ${verbose[@]}
+        --filter AME
+        --list
+        --stats
+        --show-rc
+        ${ARGUMENTS[@]}
+        --compression "zstd,10"
+        --exclude-caches
+        ::{hostname}-{now}
+        ${include[@]}
+    )
+    run_cmd "${cmd[@]}"; backup_exit=$?
+
+    if [ ${backup_exit} -ge 2 ]; then
+    log_error "Backup exited with errors rc: ${backup_exit}"
+    exit $backup_exit
+    fi
+}
+
+# =========> Function to perform prune  and compact <=========
+perform_prune() {
+    log_info "Pruning repository"
+    local -a cmd=(
+        borg prune "${verbose[@]}"
+        --list
+        --show-rc
+        --keep-hourly "${keep_hourly:-24}"
+        --keep-daily "${keep_daily:-7}"
+        --keep-weekly "${keep_weekly:-4}"
+        --keep-monthly "${keep_monthly:-6}"
+        --keep-yearly "${keep_yearly:-3}"
+    )
+    run_cmd "${cmd[@]}"; prune_exit=$?
+
+    log_info "Compacting repository"
+    local -a cmd=(
+        borg compact "${verbose[@]:---info}"
+        --show-rc
+    )
+    run_cmd "${cmd[@]}"; compact_exit=$?
+
+    prune_exit=$(( compact_exit > prune_exit ? compact_exit : prune_exit ))
+}
+
+# =========> Healthcheck start <=========
+Healthcheck() {
+    log_info "Healthcheck sending ping"
+
+    log="$tempdir/service.log"
+    if [ ${INVOCATION_ID+x} ]; then
+        journalctl _SYSTEMD_INVOCATION_ID="$INVOCATION_ID" \
+        --no-hostname --output=short-iso > "$log"
+        local -a Journal_log=("--data-binary" "@${log}")
+   fi
+
+    if [ ${global_exit} -ge 2 ]; then
+    code=${global_exit}
+    else
+        code=0
+    fi
+
+    # Silent version (no stdout/stderr output unless curl hits an error):
+    Curl_USER_AGENT="${HOSTNAME}, $SCRIPT_NAME, Curl/$(curl -V | grep -oP '(?<=curl )[0-9.]+')"
+    local -a cmd=(
+        curl
+        -A "$Curl_USER_AGENT"
+        -fsS
+        -m 10
+        --retry 5
+        -o /dev/null
+        "${Journal_log[@]}"
+        "$HC_URL/$code"
+    )
+
+    if ! run_cmd "${cmd[@]}"; then
+    log_info "Healthcheck Successful"
+    else
+    log_error "Healthcheck Failed"
+    fi
+} 
+
+# =========> Prepare exclude arguments <=========
+if [[ -n "${exclude+x}" ]]; then
+    mapfile -t ARGUMENTS < <(add_prefix "--exclude" "${exclude[@]}")
+fi
+if [[ -n "${exclude_file+x}" ]]; then
+    ARGUMENTS+=("--exclude-from" "${exclude_file}")
+fi
+
+
+# Check command-line arguments to determine which operation(s) to perform
+# ========= > Parse command line arguments <=========
+echo "$@"
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        b|backup)
+            backup=true
+            echo "$@"
+            ;;
+        p|prune)
+            prune=true
+            ;;
+        -h|--help)
+            echo "Usage: $0 [backup|prune] [-h|--help]  [-i|--info]"
+            exit 0
+            ;;
+        -d|--debug|-v|-i|--verbose|--info)
+            verbose+=("$1")
+            log_info "verbose set, $1"
+            ;;
+        --progress)
+            verbose+=("$1")
+            ;;
+        *)
+            ARGUMENTS+=("$1")
+            ;;
+    esac
+    shift
+done
+
+# Set VERBOSE_LOG if -v or -d is in verbose array
+if [[ " ${verbose[*]} " =~ (^|[[:space:]])(-v|-d|--debug|--verbose)([[:space:]]|$) ]]; then
+    VERBOSE_LOG=1
+fi
+
+# If neither backup nor prune is specified, do both
+if [[ $backup == false && $prune == false ]];then
+    backup=true
+    prune=true
+fi
+
+# =========> Main script execution <=========
+if [ $backup == true ]; then
+ perform_backup
+fi
+if [ $prune == true ]; then
+ perform_prune
+fi
+
+# Use highest exit code as global exit code
+global_exit=$(( backup_exit > prune_exit ? backup_exit : prune_exit ))
+
+# =========> Final log messages and exit <=========
+if [ ${global_exit} -eq 0 ]; then
+ log_info "Backup and Prune finished successfully"
+elif [ ${global_exit} -eq 1 ]; then
+ log_warn "Backup and/or Prune finished with warnings"
+else
+ log_error "Prune exited with errors rc: ${prune_exit}"
+fi
+
+# =========> Healthcheck <=========
+if [[ -n "${HC_URL}" ]]; then
+  Healthcheck
+fi
+
+
+rm -r "$tempdir"
+exit ${global_exit}
