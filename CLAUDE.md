@@ -10,7 +10,7 @@ A small Bash toolset for running [BorgBackup](https://borgbackup.readthedocs.io/
 
 - Run a backup+prune for a given env manually: `bin/borg-run <env-name>` (defaults to both backup and prune if neither is passed).
 - Run only one phase: `bin/borg-run <env-name> backup` or `bin/borg-run <env-name> prune`.
-- Flags: `-v`/`-d`/`--debug`/`--verbose`/`-i`/`--info` are all passed through to `borg`, but only `-v`/`-d`/`--debug`/`--verbose` actually enable `log_verbose` (the `VERBOSE_LOG` regex excludes `-i`/`--info` — this looks like a bug, not intentional); `--progress` is passed through to `borg`; unrecognized args are forwarded to `borg create` as extra arguments.
+- Flags: `-v`/`-d`/`--debug`/`--verbose`/`-i`/`--info` all enable verbose logging (`log_verbose`) and are passed through to `borg`; `--progress` is passed through to `borg`; unrecognized args are forwarded to `borg create` as extra arguments.
 - There's no test harness — validate shell changes with `bash -n bin/borg-run` (syntax check) and `shellcheck bin/borg-run` if available, then do a manual dry run against a scratch env file pointed at a throwaway/local Borg repo.
 - Since this only runs meaningfully as root against real filesystem paths (`/etc`, `/root`, `/home`, `/boot` by default) and a real Borg repo, prefer testing by pointing `BORG_REPO` in a copy of an env file at a local scratch directory rather than running against a production repo.
 
@@ -29,10 +29,17 @@ A small Bash toolset for running [BorgBackup](https://borgbackup.readthedocs.io/
 
 The README describes a `bin/borg-common.sh` containing shared backup/prune logic that `bin/borg-run` sources — that file does not exist in this repo. All logic currently lives directly in `bin/borg-run`. If asked to "extract shared logic" or similar, check whether the user wants this split created for real, since the README already documents it as if it exists.
 
-## Known bugs (confirmed, not yet fixed)
+## Fixed bugs (previously present, now resolved)
 
-- `bin/borg-run` `add_prefix()`/`perform_backup()` — `exclude=(...)` entries in env files are currently non-functional no-ops: `add_prefix` bakes literal single-quote characters into each `ARGUMENTS` string, and the unquoted `${ARGUMENTS[@]}` expansion in `perform_backup`'s cmd array splits them into `--exclude` and `'/path'` (quotes included literally), which borg doesn't match against anything.
-- `bin/borg-run` `perform_backup()` — `${include[@]}` (and `${verbose[@]}`) are expanded unquoted, unlike `perform_prune` which correctly quotes `"${verbose[@]}"`. Any include path containing a space or glob character gets word-split/glob-expanded incorrectly.
-- `bin/borg-run` lines with `echo "$@"` in the arg-parsing loop — leftover debug output, unconditionally printed to stdout, bypassing the log_* functions.
+- `bin/borg-run` `add_prefix()` used to bake literal single-quote characters into each `ARGUMENTS` string, which combined with unquoted expansion made every `exclude=(...)` entry a silent no-op. Fixed by emitting the flag and value as separate array entries and quoting all array expansions (`"${verbose[@]}"`, `"${ARGUMENTS[@]}"`, `"${include[@]}"`) in `perform_backup`.
+- Leftover debug `echo "$@"` lines in the arg-parsing loop were removed.
+- `-i`/`--info` now correctly enables `VERBOSE_LOG` (previously only `-v`/`-d`/`--debug`/`--verbose` did, despite `-i`/`--info` being documented in the help text and accepted by the arg parser).
+- `template/name.env` now sets `common_dir="/etc/backup"` up front (matching what real deployed env files already do) so `exclude_file=$common_dir/borg-exclude.txt` doesn't hit `set -u`'s "unbound variable" abort on a freshly copied env file. `SCRIPT_NAME` is deliberately not set in the template — `bin/borg-run` already computes it before sourcing the env file, so re-exporting it there is redundant (some deployed env files do this anyway; harmless but unnecessary).
 
-`template/name.env` now sets `common_dir="/etc/backup"` up front (matching what real deployed env files already do) so `exclude_file=$common_dir/borg-exclude.txt` doesn't hit `set -u`'s "unbound variable" abort on a freshly copied env file. `SCRIPT_NAME` is deliberately not set in the template — `bin/borg-run` already computes it before sourcing the env file, so re-exporting it there is redundant (some deployed env files do this anyway; harmless but unnecessary).
+## Still open
+
+- `bin/info.sh` sources the env file twice (see Architecture above) — not yet fixed.
+- `.gitignore`'s `*/.env` pattern doesn't match `env/*.env` — real per-host env files aren't actually protected from accidental commits by that pattern.
+- No `borg check` (integrity verification) is run anywhere in this toolset.
+- `borg create` doesn't pass `--one-file-system`, so mounted filesystems under the include paths (NFS shares, bind mounts, other partitions) get swept in by default.
+- No append-only / restricted-delete setup — the same credentials used for `borg create` can also `prune`/`compact`/delete the whole repository.
