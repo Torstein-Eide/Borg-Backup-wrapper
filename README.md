@@ -12,7 +12,7 @@ This repository contains a small wrapper and templates to run Borg backups with 
 ## Quick overview of important files
 
 - `template/name.env` — example environment file (copy and edit per host).
-- `bin/borg-run` — CLI wrapper to run a named env: `borg-run <env-name> [backup|prune]`.
+- `bin/borg-run` — CLI wrapper to run a named env: `borg-run <env-name> [backup|prune|check]`.
 - `bin/borg-common.sh` — shared backup and prune implementation used by `borg-run`.
 - `install.sh` — helper that links systemd templates and enables timers for env files.
 - `borg-exclude.txt` — common exclude patterns used by backups.
@@ -38,12 +38,16 @@ This repository contains a small wrapper and templates to run Borg backups with 
 
 ## Usage
 
-- Manual: run a backup or prune for a specific env:
+- Manual: run a backup, prune, or integrity check for a specific env:
 
   `bin/borg-run your-host backup`
   `bin/borg-run your-host prune`
+  `bin/borg-run your-host check`
 
 - The wrapper sources `env/your-host.env`, then invokes the shared logic in `bin/borg-common.sh`.
+- `check` (`borg check`) verifies repository integrity. It's separate from backup/prune — running `bin/borg-run your-host` with no mode, or via the hourly `borg@your-host.timer`, never runs it. A separate `borg-check@.timer` runs it twice a year (Jan 25 and Jul 25). `install.sh` does not yet enable this timer automatically — enable it manually per host until that's wired up:
+
+  `sudo systemctl enable --now borg-check@your-host.timer`
 
 ## Configuration notes
 - The env template contains `include` and `exclude` lists and references `borg-exclude.txt`.
@@ -64,7 +68,7 @@ This repository contains a small wrapper and templates to run Borg backups with 
 The common script can send a healthcheck ping to `HC_URL` if configured in the env file.
 
 ## Support / Troubleshooting
-- Check the systemd unit status and logs for a timer: `systemctl status borg@your-host.timer`.
+- Check the systemd unit status and logs for a timer: `systemctl status borg@your-host.timer` (or `borg-check@your-host.timer` for the integrity-check timer).
 - Journal logs from the service are collected by the script and sent with the healthcheck if enabled.
 
 

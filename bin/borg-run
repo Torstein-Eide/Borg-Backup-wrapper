@@ -9,7 +9,7 @@ ENV_NAME="${1:-}"
 shift || true
 
 if [[ -z "$ENV_NAME" ]]; then
-  echo "Usage: borg-run <env-name> [backup|prune] [options]"
+  echo "Usage: borg-run <env-name> [backup|prune|check] [options]"
   exit 64
 fi
 
@@ -26,10 +26,12 @@ export BORG_CACHE_DIR=/volum1/@borg-cache/
 
 backup_exit=0
 prune_exit=0
+check_exit=0
 verbose=()
 VERBOSE_LOG=0
 backup=false
 prune=false
+check=false
 
 tempdir="$(mktemp -d)"
 
@@ -149,6 +151,16 @@ perform_prune() {
     prune_exit=$(( compact_exit > prune_exit ? compact_exit : prune_exit ))
 }
 
+# =========> Function to perform repository integrity check <=========
+perform_check() {
+    log_info "Checking repository integrity"
+    local -a cmd=(
+        borg check "${verbose[@]}"
+        --show-rc
+    )
+    run_cmd "${cmd[@]}"; check_exit=$?
+}
+
 # =========> Healthcheck start <=========
 Healthcheck() {
     log_info "Healthcheck sending ping"
@@ -208,8 +220,11 @@ while [[ $# -gt 0 ]]; do
         p|prune)
             prune=true
             ;;
+        c|check)
+            check=true
+            ;;
         -h|--help)
-            echo "Usage: $0 [backup|prune] [-h|--help]  [-i|--info]"
+            echo "Usage: $0 [backup|prune|check] [-h|--help]  [-i|--info]"
             exit 0
             ;;
         -d|--debug|-v|-i|--verbose|--info)
@@ -231,8 +246,8 @@ if [[ " ${verbose[*]} " =~ (^|[[:space:]])(-v|-d|-i|--debug|--verbose|--info)([[
     VERBOSE_LOG=1
 fi
 
-# If neither backup nor prune is specified, do both
-if [[ $backup == false && $prune == false ]];then
+# If none of backup/prune/check is specified, do backup+prune
+if [[ $backup == false && $prune == false && $check == false ]];then
     backup=true
     prune=true
 fi
@@ -244,17 +259,21 @@ fi
 if [ $prune == true ]; then
  perform_prune
 fi
+if [ $check == true ]; then
+ perform_check
+fi
 
 # Use highest exit code as global exit code
 global_exit=$(( backup_exit > prune_exit ? backup_exit : prune_exit ))
+global_exit=$(( check_exit > global_exit ? check_exit : global_exit ))
 
 # =========> Final log messages and exit <=========
 if [ ${global_exit} -eq 0 ]; then
- log_info "Backup and Prune finished successfully"
+ log_info "Job finished successfully"
 elif [ ${global_exit} -eq 1 ]; then
- log_warn "Backup and/or Prune finished with warnings"
+ log_warn "Job finished with warnings"
 else
- log_error "Prune exited with errors rc: ${prune_exit}"
+ log_error "Job exited with errors rc: ${global_exit}"
 fi
 
 # =========> Healthcheck <=========
