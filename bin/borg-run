@@ -103,18 +103,18 @@ add_prefix() {
 perform_backup() {
     log_info "Performing Backup"
     
-    # shellcheck disable=SC2206,SC1083,SC2154
+    # shellcheck disable=SC1083,SC2154
     local -a cmd=(
-        borg create ${verbose[@]}
+        borg create "${verbose[@]}"
         --filter AME
         --list
         --stats
         --show-rc
-        ${ARGUMENTS[@]}
+        "${ARGUMENTS[@]}"
         --compression "zstd,10"
         --exclude-caches
         ::{hostname}-{now}
-        ${include[@]}
+        "${include[@]}"
     )
     run_cmd "${cmd[@]}"; backup_exit=$?
 
