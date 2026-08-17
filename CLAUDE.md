@@ -20,8 +20,7 @@ A small Bash toolset for running [BorgBackup](https://borgbackup.readthedocs.io/
   - Exit code is the max of the backup and prune/compact exit codes; `>= 2` is treated as a hard error, `1` as warnings-only.
   - If `HC_URL` is set in the env file, a healthcheck ping is sent to `$HC_URL/$code` at the end, with the systemd journal for that invocation attached as the request body (via `journalctl _SYSTEMD_INVOCATION_ID=...`) when running under systemd.
 - `bin/info.sh` — thin wrapper that sources an env file and execs `borg "$@"` directly (e.g. for `borg info`/`borg list` against a named repo without duplicating env setup).
-- `env/*.env` — per-host config, gitignored (`*/.env` — see caveat below) so real repo URLs/passphrases/healthcheck URLs aren't committed. Copy `template/name.env` to create a new one. Key variables: `BORG_REPO`, `HC_URL`, optional `BORG_PASSPHRASE`, `include=(...)` array of paths to back up, optional `exclude=(...)` array and/or `exclude_file` (template sets `common_dir` and points `exclude_file` at `borg-exclude.txt` via it), and prune retention overrides `keep_hourly`/`keep_daily`/`keep_weekly`/`keep_monthly`/`keep_yearly`.
-  - Caveat: `.gitignore` has `*/.env` (matches a file literally named `.env` inside any directory), not `env/*.env`. Files like `env/myhost.env` are not excluded by that pattern and would need to be added carefully or the gitignore pattern fixed if per-host secrets are meant to stay untracked.
+- `env/*.env` — per-host config, gitignored (`env/*.env`) so real repo URLs/passphrases/healthcheck URLs aren't committed. Copy `template/name.env` to create a new one. Key variables: `BORG_REPO`, `HC_URL`, optional `BORG_PASSPHRASE`, `include=(...)` array of paths to back up, optional `exclude=(...)` array and/or `exclude_file` (template sets `common_dir` and points `exclude_file` at `borg-exclude.txt` via it), and prune retention overrides `keep_hourly`/`keep_daily`/`keep_weekly`/`keep_monthly`/`keep_yearly`.
 - `systemd/borg@.service` + `borg@.timer` — templated units (`%i` = env name) that run `bin/borg-run %i` hourly with randomized delay. `install.sh` symlinks these into `/etc/systemd/system`, reloads systemd, and enables `borg@<name>.timer` for every file in `env/*.env`.
 - `borg-exclude.txt` — shared exclude-pattern list referenced by env files via `exclude_file`.
 
@@ -36,10 +35,10 @@ The README describes a `bin/borg-common.sh` containing shared backup/prune logic
 - `-i`/`--info` now correctly enables `VERBOSE_LOG` (previously only `-v`/`-d`/`--debug`/`--verbose` did, despite `-i`/`--info` being documented in the help text and accepted by the arg parser).
 - `template/name.env` now sets `common_dir="/etc/backup"` up front (matching what real deployed env files already do) so `exclude_file=$common_dir/borg-exclude.txt` doesn't hit `set -u`'s "unbound variable" abort on a freshly copied env file. `SCRIPT_NAME` is deliberately not set in the template — `bin/borg-run` already computes it before sourcing the env file, so re-exporting it there is redundant (some deployed env files do this anyway; harmless but unnecessary).
 - `bin/info.sh` used to source the env file twice in a row for no reason — removed the duplicate.
+- `.gitignore` used to have `*/.env` (only matches a file literally named `.env`), which never matched `env/myhost.env` — real per-host env files weren't actually protected from accidental commits. Fixed to `env/*.env`.
 
 ## Still open
 
-- `.gitignore`'s `*/.env` pattern doesn't match `env/*.env` — real per-host env files aren't actually protected from accidental commits by that pattern.
 - No `borg check` (integrity verification) is run anywhere in this toolset.
 - `borg create` doesn't pass `--one-file-system`, so mounted filesystems under the include paths (NFS shares, bind mounts, other partitions) get swept in by default.
 - No append-only / restricted-delete setup — the same credentials used for `borg create` can also `prune`/`compact`/delete the whole repository.
