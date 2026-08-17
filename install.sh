@@ -6,6 +6,16 @@ SYSTEMD_DIR="/etc/systemd/system"
 
 echo "== Borg backup install =="
 
+### 1. Verify borg is installed and reachable as root
+if ! command -v borg >/dev/null 2>&1; then
+  echo "borg not found in PATH." >&2
+  echo "Install it first, e.g. run: sudo $SRC_DIR/borg-download.sh" >&2
+  echo "Note: borg-download.sh needs uvx on PATH. If uvx was installed for your" >&2
+  echo "user only (pipx/uv installer under \$HOME/.local/bin), 'sudo' likely won't" >&2
+  echo "see it - either install uvx system-wide or run: sudo env PATH=\"\$PATH\" $SRC_DIR/borg-download.sh" >&2
+  exit 1
+fi
+
 ### 2. Link systemd templates
 for unit in borg@.service borg@.timer borg-check@.service borg-check@.timer; do
   src="$SRC_DIR/systemd/$unit"
