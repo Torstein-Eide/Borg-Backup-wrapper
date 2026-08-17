@@ -7,6 +7,7 @@
 *.tmp*
 *.cpan*
 *snap*
+*backup*
 *.snapshots*
 *var/backups*
 *proc*
@@ -18,3 +19,5 @@
 *resume*
 /etc/pve/nodes/*
 /etc/pve/priv/jobs*
+*/thumbs/*
+*/encoded-video/*
