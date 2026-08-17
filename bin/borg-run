@@ -223,8 +223,8 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-# Set VERBOSE_LOG if -v or -d is in verbose array
-if [[ " ${verbose[*]} " =~ (^|[[:space:]])(-v|-d|--debug|--verbose)([[:space:]]|$) ]]; then
+# Set VERBOSE_LOG if -v, -d, -i, or their long forms are in verbose array
+if [[ " ${verbose[*]} " =~ (^|[[:space:]])(-v|-d|-i|--debug|--verbose|--info)([[:space:]]|$) ]]; then
     VERBOSE_LOG=1
 fi
 
