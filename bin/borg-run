@@ -277,7 +277,7 @@ else
 fi
 
 # =========> Healthcheck <=========
-if [[ -n "${HC_URL}" ]]; then
+if [[ -n "${HC_URL+x}" && -n "${HC_URL}" ]]; then
   Healthcheck
 fi
 
