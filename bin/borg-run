@@ -197,12 +197,10 @@ fi
 
 # Check command-line arguments to determine which operation(s) to perform
 # ========= > Parse command line arguments <=========
-echo "$@"
 while [[ $# -gt 0 ]]; do
     case $1 in
         b|backup)
             backup=true
-            echo "$@"
             ;;
         p|prune)
             prune=true
