@@ -94,14 +94,10 @@ add_prefix() {
     local exclusion_flag="$1"
     shift
     local array=("$@")
-    local result=()
 
     for word in "${array[@]}"; do
-        result+=("${exclusion_flag} '${word}'")
+        printf '%s\n%s\n' "${exclusion_flag}" "${word}"
     done
-
-    # Print one entry per line so callers can safely use mapfile/read -a
-    printf '%s\n' "${result[@]}"
 }
 # =========> Function to perform backup <=========
 perform_backup() {
