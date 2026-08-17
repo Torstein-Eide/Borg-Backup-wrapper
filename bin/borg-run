@@ -193,6 +193,9 @@ fi
 if [[ -n "${exclude_file+x}" ]]; then
     ARGUMENTS+=("--exclude-from" "${exclude_file}")
 fi
+if [[ "${one_file_system:-false}" == true ]]; then
+    ARGUMENTS+=("--one-file-system")
+fi
 
 
 # Check command-line arguments to determine which operation(s) to perform
