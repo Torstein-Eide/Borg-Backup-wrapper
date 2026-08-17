@@ -16,6 +16,7 @@ This repository contains a small wrapper and templates to run Borg backups with 
 - `bin/borg-common.sh` — shared backup and prune implementation used by `borg-run`.
 - `bin/borg-direct` — run an arbitrary `borg` subcommand against a named env's repo, e.g. `borg-direct <env-name> info`.
 - `install.sh` — helper that links systemd templates and enables timers for env files.
+- `uninstall.sh` — helper that disables timers and removes the linked systemd templates (env files are left untouched).
 - `borg-exclude.txt` — common exclude patterns used by backups.
 - `borg-download.sh` — fetch and install the latest `borg` release binary from GitHub, bypassing distro packages.
 

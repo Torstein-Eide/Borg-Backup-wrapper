@@ -29,7 +29,13 @@ echo "-- activing borg-timere"
 # set nullglob to avoid literal *.env if no files found
 shopt -s nullglob
 
-for env in "$SRC_DIR/env/"*.env; do
+env_files=("$SRC_DIR/env/"*.env)
+if [[ ${#env_files[@]} -eq 0 ]]; then
+  echo "No env files found in $SRC_DIR/env/ - copy template/name.env there before installing." >&2
+  exit 1
+fi
+
+for env in "${env_files[@]}"; do
   name="$(basename "$env" .env)"
   echo " -> borg@$name.timer"
   systemctl enable --now "borg@$name.timer"
