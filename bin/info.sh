@@ -15,8 +15,6 @@ ENV_FILE="$CONFIG_PATH/env/${ENV_NAME}.env"
 
 # shellcheck disable=SC1090
 source "$ENV_FILE"
-# shellcheck disable=SC1090
-source "$ENV_FILE"
 
 # last line, always
 exec borg "$@"
