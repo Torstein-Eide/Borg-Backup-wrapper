@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s nullglob
+
+CONFIG_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_DIR="${BORG_RUN_ENV_DIR:-$CONFIG_PATH/env}"
+
+usage() {
+  cat <<EOF
+Usage: borg-direct <env-name> [borg-args...]
+
+Examples:
+  borg-direct prod info
+  borg-direct prod create --stats /repo::archive
+  borg-direct prod prune --list
+
+Environment:
+  BORG_RUN_ENV_DIR  Override env directory (default: $CONFIG_PATH/env)
+EOF
+}
+
+die() {
+  echo "borg-direct: $*" >&2
+  exit 1
+}
+
+if [[ $# -lt 1 ]]; then
+  usage >&2
+  exit 64
+fi
+
+ENV_NAME=$1
+shift
+
+# Keep env names simple and safe.
+if [[ ! "$ENV_NAME" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  die "invalid env name: $ENV_NAME"
+fi
+
+ENV_FILE="$ENV_DIR/$ENV_NAME.env"
+
+[[ -r "$ENV_FILE" ]] || die "missing env file: $ENV_FILE"
+
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+
+# Default to `borg info` if no borg command is given.
+if [[ $# -eq 0 ]]; then
+  set -- info
+fi
+
+exec borg "$@"
