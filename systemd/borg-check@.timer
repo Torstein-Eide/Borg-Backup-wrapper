@@ -1,0 +1,16 @@
+[Unit]
+Description=Borg repository integrity check timer (%i)
+
+[Timer]
+# Fixed calendar anchors, not a rolling interval from last run, so
+# jitter/downtime/RandomizedDelaySec never drift the schedule.
+# Twice a year, 6 months apart, on the 25th so it doesn't collide
+# with jobs that run on the 1st of the month or on a weekly cadence.
+OnCalendar=*-01-25 03:00:00
+OnCalendar=*-07-25 03:00:00
+RandomizedDelaySec=2h
+Persistent=true
+AccuracySec=1h
+
+[Install]
+WantedBy=timers.target

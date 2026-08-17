@@ -1,0 +1,11 @@
+[Unit]
+Description=Borg repository integrity check (%i)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/etc/backup
+ExecStart=/etc/backup/bin/borg-run %i check
+User=root
+Nice=19
+SyslogIdentifier=borgcheck-%i
+CPUAffinity=1

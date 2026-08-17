@@ -7,7 +7,7 @@ SYSTEMD_DIR="/etc/systemd/system"
 echo "== Borg backup install =="
 
 ### 2. Link systemd templates
-for unit in borg@.service borg@.timer; do
+for unit in borg@.service borg@.timer borg-check@.service borg-check@.timer; do
   src="$SRC_DIR/systemd/$unit"
   dst="$SYSTEMD_DIR/$unit"
 
@@ -33,6 +33,8 @@ for env in "$SRC_DIR/env/"*.env; do
   name="$(basename "$env" .env)"
   echo " -> borg@$name.timer"
   systemctl enable --now "borg@$name.timer"
+  echo " -> borg-check@$name.timer"
+  systemctl enable --now "borg-check@$name.timer"
 done
 
 # restore nullglob
@@ -40,4 +42,4 @@ shopt -u nullglob
 
 echo
 echo "Installation done. Status:"
-systemctl list-timers 'borg@*' --no-pager
+systemctl list-timers 'borg@*' 'borg-check@*' --no-pager

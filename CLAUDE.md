@@ -17,12 +17,8 @@ There's no test harness. Validate shell changes with `bash -n <script>` (syntax 
 - `perform_backup`'s exit code handling exits early (`exit $backup_exit`) on `>= 2`, but `perform_prune` does not — it always runs `compact` and lets the caller compute the combined `global_exit`. Keep that asymmetry in mind if restructuring either function.
 - Logging mode (syslog-priority-prefixed vs. ANSI-colored) is selected once via `$INVOCATION_ID` (set by systemd) at the top of `bin/borg-run`; both branches must define the same `log_*` function names.
 - Env files are plain sourced Bash, not a fixed schema — `bin/borg-run` runs under `set -u`, so any variable referenced with `$foo` (not `${foo:-default}` or `${foo+x}`) must be guaranteed set by every env file, including the template.
+- `bin/borg-run <env> check` runs `borg check` and is intentionally excluded from the "no mode given -> backup+prune" default and from `borg@.timer` (hourly) — it's meant to run only via `borg-check@.timer`, a separate low-frequency timer (`systemd/borg-check@.timer`, fixed calendar anchors on Jan 25 / Jul 25). If adding another mode to `bin/borg-run`, check whether it belongs in the "run both if nothing specified" fallback the same way `check` deliberately doesn't.
 
 ## Known inconsistency
 
 The README describes a `bin/borg-common.sh` containing shared backup/prune logic that `bin/borg-run` sources — that file does not exist in this repo. All logic currently lives directly in `bin/borg-run`. If asked to "extract shared logic" or similar, check whether the user wants this split created for real, since the README already documents it as if it exists.
-
-## Still open
-
-- No `borg check` (integrity verification) is run anywhere in this toolset.
-- No append-only / restricted-delete setup — the same credentials used for `borg create` can also `prune`/`compact`/delete the whole repository. This is an architecture decision (SSH identity/repo-hosting setup), not a script-only fix.

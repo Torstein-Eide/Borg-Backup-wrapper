@@ -34,7 +34,7 @@ This repository contains a small wrapper and templates to run Borg backups with 
     ````bash
     sudo ./install.sh
     ````
-	`install.sh` links the templates from `systemd/` into `/etc/systemd/system`, reloads systemd, and enables `borg@<name>.timer` for any `env/*.env` files.
+	`install.sh` links the templates from `systemd/` into `/etc/systemd/system`, reloads systemd, and enables `borg@<name>.timer` and `borg-check@<name>.timer` for any `env/*.env` files.
 
 ## Usage
 
@@ -45,9 +45,7 @@ This repository contains a small wrapper and templates to run Borg backups with 
   `bin/borg-run your-host check`
 
 - The wrapper sources `env/your-host.env`, then invokes the shared logic in `bin/borg-common.sh`.
-- `check` (`borg check`) verifies repository integrity. It's separate from backup/prune — running `bin/borg-run your-host` with no mode, or via the hourly `borg@your-host.timer`, never runs it. A separate `borg-check@.timer` runs it twice a year (Jan 25 and Jul 25). `install.sh` does not yet enable this timer automatically — enable it manually per host until that's wired up:
-
-  `sudo systemctl enable --now borg-check@your-host.timer`
+- `check` (`borg check`) verifies repository integrity. It's separate from backup/prune — running `bin/borg-run your-host` with no mode, or via the hourly `borg@your-host.timer`, never runs it. A separate `borg-check@.timer` runs it twice a year (Jan 25 and Jul 25); `install.sh` enables it automatically alongside `borg@<name>.timer`.
 
 ## Configuration notes
 - The env template contains `include` and `exclude` lists and references `borg-exclude.txt`.
