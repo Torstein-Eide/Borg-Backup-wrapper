@@ -47,6 +47,40 @@ fi
 
 for env in "${env_files[@]}"; do
   name="$(basename "$env" .env)"
+
+  # Read the env file's TIMER setting (default hourly) in a subshell so
+  # nothing it sets leaks into this script.
+  timer_profile="$(
+    TIMER=hourly
+    # shellcheck disable=SC1090
+    source "$env"
+    echo "$TIMER"
+  )"
+
+  override_dir="$SYSTEMD_DIR/borg@$name.timer.d"
+  override_file="$override_dir/override.conf"
+  override_changed=false
+
+  if [[ "$timer_profile" == "daily" ]]; then
+    echo " -> borg@$name.timer: installing daily override"
+    mkdir -p "$override_dir"
+    cat >"$override_file" <<'EOF'
+[Timer]
+OnCalendar=
+OnCalendar=daily
+EOF
+    override_changed=true
+  elif [[ -e "$override_file" ]]; then
+    echo " -> borg@$name.timer: removing daily override (back to hourly)"
+    rm -f "$override_file"
+    rmdir --ignore-fail-on-non-empty "$override_dir"
+    override_changed=true
+  fi
+
+  if [[ "$override_changed" == true ]]; then
+    systemctl daemon-reload
+  fi
+
   echo " -> borg@$name.timer"
   systemctl enable --now "borg@$name.timer"
   echo " -> borg-check@$name.timer"

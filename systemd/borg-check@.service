@@ -1,5 +1,6 @@
 [Unit]
 Description=Borg repository integrity check (%i)
+ConditionACPower=true
 
 [Service]
 Type=oneshot

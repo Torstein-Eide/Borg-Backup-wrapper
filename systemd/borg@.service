@@ -1,5 +1,6 @@
 [Unit]
 Description=Borg backup (%i)
+ConditionACPower=true
 
 [Service]
 Type=oneshot

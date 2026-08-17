@@ -39,6 +39,10 @@ This repository contains a small wrapper and templates to run Borg backups with 
     ````
 	`install.sh` links the templates from `systemd/` into `/etc/systemd/system`, reloads systemd, and enables `borg@<name>.timer` and `borg-check@<name>.timer` for any `env/*.env` files.
 
+	On a laptop or other battery-powered host, set `TIMER=daily` in `env/your-host.env` (see `template/name.env`) before running `install.sh`. It will install a systemd drop-in (`/etc/systemd/system/borg@your-host.timer.d/override.conf`) that switches that instance from the default hourly cadence to once a day; leaving `TIMER` unset (or re-running `install.sh` after removing/commenting it) removes the override again. `borg@.service` and `borg-check@.service` both have `ConditionACPower=true`, so a run that fires while on battery is skipped (not queued) and simply waits for the next scheduled trigger.
+
+	(The empty `OnCalendar=` first clears the hourly setting from the template — drop-ins append to list directives like `OnCalendar=` by default, they don't replace them.) `borg@.service` and `borg-check@.service` both have `ConditionACPower=true`, so a run that fires while on battery is skipped (not queued) and simply waits for the next scheduled trigger.
+
 ## Usage
 
 - Manual: run a backup, prune, or integrity check for a specific env:

@@ -20,6 +20,12 @@ else
     systemctl disable --now "borg@$name.timer" 2>/dev/null || true
     echo " -> borg-check@$name.timer"
     systemctl disable --now "borg-check@$name.timer" 2>/dev/null || true
+
+    override_dir="$SYSTEMD_DIR/borg@$name.timer.d"
+    if [[ -e "$override_dir" ]]; then
+      echo " -> removing $override_dir"
+      rm -rf "$override_dir"
+    fi
   done
 fi
 
