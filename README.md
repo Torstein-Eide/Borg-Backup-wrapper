@@ -14,8 +14,10 @@ This repository contains a small wrapper and templates to run Borg backups with 
 - `template/name.env` — example environment file (copy and edit per host).
 - `bin/borg-run` — CLI wrapper to run a named env: `borg-run <env-name> [backup|prune|check]`.
 - `bin/borg-common.sh` — shared backup and prune implementation used by `borg-run`.
+- `bin/borg-direct` — run an arbitrary `borg` subcommand against a named env's repo, e.g. `borg-direct <env-name> info`.
 - `install.sh` — helper that links systemd templates and enables timers for env files.
 - `borg-exclude.txt` — common exclude patterns used by backups.
+- `borg-download.sh` / `borg-download_last_version.py` — fetch and install the latest `borg` release binary from GitHub, bypassing distro packages. The Python version needs `pip install -r requirements.txt`.
 
 ## Requirements
 - [BorgBackup (borg)](https://borgbackup.readthedocs.io/en/stable/) installed and available in PATH.
