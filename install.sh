@@ -53,7 +53,7 @@ for env in "${env_files[@]}"; do
   timer_profile="$(
     TIMER=hourly
     # shellcheck disable=SC1090
-    source "$env"
+    source "$env" >/dev/null
     echo "$TIMER"
   )"
 
@@ -61,7 +61,8 @@ for env in "${env_files[@]}"; do
   override_file="$override_dir/override.conf"
   override_changed=false
 
-  if [[ "$timer_profile" == "daily" ]]; then
+  case "$timer_profile" in
+  daily)
     echo " -> borg@$name.timer: installing daily override"
     mkdir -p "$override_dir"
     cat >"$override_file" <<'EOF'
@@ -70,12 +71,20 @@ OnCalendar=
 OnCalendar=daily
 EOF
     override_changed=true
-  elif [[ -e "$override_file" ]]; then
-    echo " -> borg@$name.timer: removing daily override (back to hourly)"
-    rm -f "$override_file"
-    rmdir --ignore-fail-on-non-empty "$override_dir"
-    override_changed=true
-  fi
+    ;;
+  hourly)
+    if [[ -e "$override_file" ]]; then
+      echo " -> borg@$name.timer: removing daily override (back to hourly)"
+      rm -f "$override_file"
+      rmdir --ignore-fail-on-non-empty "$override_dir"
+      override_changed=true
+    fi
+    ;;
+  *)
+    echo "$env: unknown TIMER='$timer_profile' (use hourly or daily)" >&2
+    exit 1
+    ;;
+  esac
 
   if [[ "$override_changed" == true ]]; then
     systemctl daemon-reload
