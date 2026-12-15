@@ -50,5 +50,14 @@ ssh -t "$host" "
   \$sudo tar --no-same-owner -C $DEST_DIR -xf $remote_tmp/borg-backup.tar
   \$sudo chmod 700 $DEST_DIR/env
   \$sudo find $DEST_DIR/env -name '*.env' -exec chmod 600 {} +
+  # borg-download.sh needs uvx on root's PATH
+  if ! \$sudo sh -c 'command -v uvx' >/dev/null; then
+    echo '-- installing uv to /usr/local/bin'
+    curl -LsSf https://astral.sh/uv/install.sh |
+      \$sudo env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+  fi
+  if ! \$sudo sh -c 'command -v borg' >/dev/null; then
+    \$sudo $DEST_DIR/borg-download.sh
+  fi
   \$sudo $DEST_DIR/install.sh
 "
