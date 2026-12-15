@@ -63,14 +63,15 @@ for env in "${env_files[@]}"; do
 
   case "$timer_profile" in
   daily)
-    echo " -> borg@$name.timer: installing daily override"
-    mkdir -p "$override_dir"
-    cat >"$override_file" <<'EOF'
-[Timer]
+    override_conf='[Timer]
 OnCalendar=
-OnCalendar=daily
-EOF
-    override_changed=true
+OnCalendar=daily'
+    if ! cmp -s "$override_file" <(echo "$override_conf"); then
+      echo " -> borg@$name.timer: installing daily override"
+      mkdir -p "$override_dir"
+      echo "$override_conf" >"$override_file"
+      override_changed=true
+    fi
     ;;
   hourly)
     if [[ -e "$override_file" ]]; then
