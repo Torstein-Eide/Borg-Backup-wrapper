@@ -22,9 +22,11 @@ else
     systemctl disable --now "borg-check@$name.timer" 2>/dev/null || true
 
     override_dir="$SYSTEMD_DIR/borg@$name.timer.d"
-    if [[ -e "$override_dir" ]]; then
-      echo " -> removing $override_dir"
-      rm -rf "$override_dir"
+    override_file="$override_dir/override.conf"
+    if [[ -e "$override_file" ]]; then
+      echo " -> removing $override_file"
+      rm -f "$override_file"
+      rmdir --ignore-fail-on-non-empty "$override_dir"
     fi
   done
 fi
