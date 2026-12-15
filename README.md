@@ -16,6 +16,7 @@ This repository contains a small wrapper and templates to run Borg backups with 
 - `bin/borg-common.sh` — shared backup and prune implementation used by `borg-run`.
 - `bin/borg-direct` — run an arbitrary `borg` subcommand against a named env's repo, e.g. `borg-direct <env-name> info`.
 - `install.sh` — helper that links systemd templates and enables timers for env files.
+- `install-remote.sh` — copy this repo and env files to `/etc/backup` on a host over SSH and run `install.sh` there.
 - `uninstall.sh` — helper that disables timers and removes the linked systemd templates (env files are left untouched).
 - `borg-exclude.txt` — common exclude patterns used by backups.
 - `borg-download.sh` — fetch and install the latest `borg` release binary from GitHub, bypassing distro packages.
@@ -42,6 +43,13 @@ This repository contains a small wrapper and templates to run Borg backups with 
 	On a laptop or other battery-powered host, set `TIMER=daily` in `env/your-host.env` (see `template/name.env`) before running `install.sh`. It will install a systemd drop-in (`/etc/systemd/system/borg@your-host.timer.d/override.conf`) that switches that instance from the default hourly cadence to once a day; leaving `TIMER` unset (or re-running `install.sh` after removing/commenting it) removes the override again. `borg@.service` and `borg-check@.service` both have `ConditionACPower=true`, so a run that fires while on battery is skipped (not queued) and simply waits for the next scheduled trigger.
 
 	(The empty `OnCalendar=` first clears the hourly setting from the template — drop-ins append to list directives like `OnCalendar=` by default, they don't replace them.) `borg@.service` and `borg-check@.service` both have `ConditionACPower=true`, so a run that fires while on battery is skipped (not queued) and simply waits for the next scheduled trigger.
+
+3. To install on another host over SSH:
+
+    ````bash
+    ./install-remote.sh user@host path/to/host.env
+    ````
+	The script uploads the tracked files and the given env files to `/etc/backup` on the host, then runs `install.sh` there. It uses `sudo` when the SSH user is not root, and asks for the sudo password if needed. Env files already in `/etc/backup/env/` on the host are kept. The host must have `borg` on root's `PATH`.
 
 ## Usage
 
